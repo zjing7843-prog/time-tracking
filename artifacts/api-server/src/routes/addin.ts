@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { deflateSync } from "zlib";
 
   const router: IRouter = Router();
 
@@ -38,27 +39,94 @@ import { Router, type IRouter } from "express";
     res.send(getWordManifest(baseUrl));
   });
 
-  function generateIcon(size: number): Buffer {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-      <rect width="${size}" height="${size}" rx="${Math.round(size * 0.15)}" fill="#2563eb"/>
-      <text x="50%" y="55%" dominant-baseline="middle" text-anchor="middle" fill="white" font-family="Segoe UI,sans-serif" font-weight="700" font-size="${Math.round(size * 0.35)}">BL</text>
-    </svg>`;
-    return Buffer.from(svg);
+  function crc32(buf: Buffer): number {
+    const table: number[] = [];
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) {
+        c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      }
+      table[n] = c;
+    }
+    let crc = 0xffffffff;
+    for (let i = 0; i < buf.length; i++) {
+      crc = table[(crc ^ buf[i]) & 0xff] ^ (crc >>> 8);
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  function pngChunk(type: string, data: Buffer): Buffer {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length, 0);
+    const typeB = Buffer.from(type, "ascii");
+    const body = Buffer.concat([typeB, data]);
+    const crcVal = crc32(body);
+    const crcB = Buffer.alloc(4);
+    crcB.writeUInt32BE(crcVal, 0);
+    return Buffer.concat([len, body, crcB]);
+  }
+
+  function generatePngIcon(size: number): Buffer {
+    const r = 0x25, g = 0x63, b = 0xeb, a = 0xff;
+    const raw = Buffer.alloc(size * (1 + size * 4));
+    for (let y = 0; y < size; y++) {
+      const rowStart = y * (1 + size * 4);
+      raw[rowStart] = 0;
+      for (let x = 0; x < size; x++) {
+        const px = rowStart + 1 + x * 4;
+        raw[px] = r;
+        raw[px + 1] = g;
+        raw[px + 2] = b;
+        raw[px + 3] = a;
+      }
+    }
+
+    const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(size, 0);
+    ihdr.writeUInt32BE(size, 4);
+    ihdr[8] = 8;
+    ihdr[9] = 6;
+    ihdr[10] = 0;
+    ihdr[11] = 0;
+    ihdr[12] = 0;
+
+    const compressed = deflateSync(raw);
+    const iend = Buffer.alloc(0);
+
+    return Buffer.concat([
+      signature,
+      pngChunk("IHDR", ihdr),
+      pngChunk("IDAT", compressed),
+      pngChunk("IEND", iend),
+    ]);
+  }
+
+  const iconCache = new Map<number, Buffer>();
+  function getIconPng(size: number): Buffer {
+    if (!iconCache.has(size)) {
+      iconCache.set(size, generatePngIcon(size));
+    }
+    return iconCache.get(size)!;
   }
 
   router.get("/addin/icon-16.png", (_req, res) => {
-    res.setHeader("Content-Type", "image/svg+xml");
-    res.send(generateIcon(16));
+    res.setHeader("Content-Type", "image/png");
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    res.send(getIconPng(16));
   });
 
   router.get("/addin/icon-32.png", (_req, res) => {
-    res.setHeader("Content-Type", "image/svg+xml");
-    res.send(generateIcon(32));
+    res.setHeader("Content-Type", "image/png");
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    res.send(getIconPng(32));
   });
 
   router.get("/addin/icon-80.png", (_req, res) => {
-    res.setHeader("Content-Type", "image/svg+xml");
-    res.send(generateIcon(80));
+    res.setHeader("Content-Type", "image/png");
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    res.send(getIconPng(80));
   });
 
   function escapeXml(str: string): string {
