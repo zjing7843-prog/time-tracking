@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 
 const router: IRouter = Router();
 
-function getBaseUrl(req: any): string {
+function getBaseUrl(req: { headers: Record<string, string | string[] | undefined>; protocol: string }): string {
   if (process.env.REPLIT_DOMAINS) {
     const domain = process.env.REPLIT_DOMAINS.split(",")[0];
     return `https://${domain}`;
@@ -134,6 +134,7 @@ function getAddinHtml(type: "outlook" | "word", baseUrl: string): string {
 
   <script>
     var API_BASE = '${safeBaseUrl}/api';
+    var API_KEY = '${(process.env.LEXLOG_API_KEY || "").replace(/'/g, "\\'")}';
     var SOURCE = '${type}';
     
     function setStatus(msg, type) {
@@ -194,9 +195,11 @@ function getAddinHtml(type: "outlook" | "word", baseUrl: string): string {
         });
         `}
 
+        var fetchHeaders = { "Content-Type": "application/json" };
+        if (API_KEY) fetchHeaders["x-api-key"] = API_KEY;
         var resp = await fetch(API_BASE + "/billing/summarize", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: fetchHeaders,
           body: JSON.stringify({ text: text, subject: subject }),
         });
         
@@ -235,9 +238,11 @@ function getAddinHtml(type: "outlook" | "word", baseUrl: string): string {
           throw new Error("All fields are required");
         }
 
+        var entryHeaders = { "Content-Type": "application/json" };
+        if (API_KEY) entryHeaders["x-api-key"] = API_KEY;
         var resp = await fetch(API_BASE + "/billing/entries", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: entryHeaders,
           body: JSON.stringify(entry),
         });
 

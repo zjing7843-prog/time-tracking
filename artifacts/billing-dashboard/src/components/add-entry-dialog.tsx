@@ -101,11 +101,12 @@ export function AddEntryDialog({ open, onOpenChange, initialData, onSuccess }: A
           onOpenChange(false);
           onSuccess?.();
         },
-        onError: (error: any) => {
+        onError: (error: unknown) => {
+          const message = error instanceof Error ? error.message : "Failed to save entry.";
           toast({
             variant: "destructive",
             title: "Error",
-            description: error.message || "Failed to save entry.",
+            description: message,
           });
         },
       }

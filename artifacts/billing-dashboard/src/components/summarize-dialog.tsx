@@ -51,10 +51,11 @@ export function SummarizeDialog({ open, onOpenChange, onSuccess }: SummarizeDial
           setText("");
           setSubject("");
         },
-        onError: (error: any) => {
+        onError: (error: unknown) => {
+          const message = error instanceof Error ? error.message : "Could not process the text.";
           toast({
             title: "Summarization failed",
-            description: error.message || "Could not process the text.",
+            description: message,
             variant: "destructive",
           });
         }

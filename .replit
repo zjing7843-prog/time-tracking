@@ -24,3 +24,9 @@ expertMode = true
 [postMerge]
 path = "scripts/post-merge.sh"
 timeoutMs = 20000
+
+[userenv]
+
+[userenv.shared]
+LEXLOG_API_KEY = "87482aa018c664b2cee01ebd0066d49bf083c1de732175fc67f356f60b3e3abd"
+VITE_LEXLOG_API_KEY = "87482aa018c664b2cee01ebd0066d49bf083c1de732175fc67f356f60b3e3abd"
