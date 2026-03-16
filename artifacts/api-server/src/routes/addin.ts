@@ -91,7 +91,7 @@ import { Router, type IRouter } from "express";
     `;
 
     const wordExtract = `
-          text = await new Promise(function(resolve, reject) {
+          var selected = await new Promise(function(resolve) {
             Office.context.document.getSelectedDataAsync(
               Office.CoercionType.Text,
               { valueFormat: "unformatted" },
@@ -99,17 +99,24 @@ import { Router, type IRouter } from "express";
                 if (result.status === Office.AsyncResultStatus.Succeeded && result.value && result.value.trim()) {
                   resolve(result.value);
                 } else {
-                  Office.context.document.body.getAsync(Office.CoercionType.Text, function(bodyResult) {
-                    if (bodyResult.status === Office.AsyncResultStatus.Succeeded) {
-                      resolve(bodyResult.value);
-                    } else {
-                      reject(new Error("Failed to get document body"));
-                    }
-                  });
+                  resolve("");
                 }
               }
             );
           });
+          if (selected && selected.trim()) {
+            text = selected;
+          } else {
+            text = await Word.run(async function(context) {
+              var body = context.document.body;
+              body.load("text");
+              await context.sync();
+              return body.text;
+            });
+          }
+          if (!text || !text.trim()) {
+            throw new Error("No text found in document. Please select text or ensure the document has content.");
+          }
     `;
 
     const extractCode = type === "outlook" ? outlookExtract : wordExtract;
