@@ -26,8 +26,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { useCreateBillingEntry, getListBillingEntriesQueryKey } from "@workspace/api-client-react";
-import type { SummarizeResponse } from "@workspace/api-client-react";
+import { useCreateBillingEntry, useUpdateBillingEntry, getListBillingEntriesQueryKey } from "@workspace/api-client-react";
+import type { SummarizeResponse, BillingEntry } from "@workspace/api-client-react";
 
 const formSchema = z.object({
   date: z.string().min(1, "Date is required"),
@@ -43,13 +43,18 @@ interface AddEntryDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initialData?: SummarizeResponse | null;
+  editEntry?: BillingEntry | null;
   onSuccess?: () => void;
 }
 
-export function AddEntryDialog({ open, onOpenChange, initialData, onSuccess }: AddEntryDialogProps) {
+export function AddEntryDialog({ open, onOpenChange, initialData, editEntry, onSuccess }: AddEntryDialogProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const createMutation = useCreateBillingEntry();
+  const updateMutation = useUpdateBillingEntry();
+
+  const isEditMode = !!editEntry;
+  const isPending = createMutation.isPending || updateMutation.isPending;
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -62,9 +67,21 @@ export function AddEntryDialog({ open, onOpenChange, initialData, onSuccess }: A
     },
   });
 
-  // Update form when initialData changes (e.g. from AI Summarization)
   useEffect(() => {
-    if (initialData && open) {
+    if (!open) return;
+
+    if (editEntry) {
+      const dateStr = editEntry.date.includes("T")
+        ? editEntry.date.split("T")[0]
+        : editEntry.date;
+      form.reset({
+        date: dateStr,
+        matterNumber: editEntry.matterNumber || "",
+        clientName: editEntry.clientName || "",
+        hours: editEntry.hours || "",
+        summary: editEntry.summary || "",
+      });
+    } else if (initialData) {
       form.reset({
         date: format(new Date(), "yyyy-MM-dd"),
         matterNumber: initialData.matterNumber || "",
@@ -72,7 +89,7 @@ export function AddEntryDialog({ open, onOpenChange, initialData, onSuccess }: A
         hours: initialData.estimatedHours || "",
         summary: initialData.summary || "",
       });
-    } else if (open && !initialData) {
+    } else {
       form.reset({
         date: format(new Date(), "yyyy-MM-dd"),
         matterNumber: "",
@@ -81,45 +98,84 @@ export function AddEntryDialog({ open, onOpenChange, initialData, onSuccess }: A
         summary: "",
       });
     }
-  }, [initialData, open, form]);
+  }, [editEntry, initialData, open, form]);
 
   const onSubmit = (values: FormValues) => {
-    createMutation.mutate(
-      {
-        data: {
-          ...values,
-          source: initialData ? "ai-assist" : "manual",
+    if (isEditMode) {
+      updateMutation.mutate(
+        {
+          id: editEntry!.id,
+          data: {
+            ...values,
+            source: editEntry!.source,
+          },
         },
-      },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListBillingEntriesQueryKey() });
-          toast({
-            title: "Entry saved",
-            description: "Billing entry has been successfully logged.",
-          });
-          onOpenChange(false);
-          onSuccess?.();
+        {
+          onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: getListBillingEntriesQueryKey() });
+            toast({
+              title: "Entry updated",
+              description: "Billing entry has been successfully updated.",
+            });
+            onOpenChange(false);
+            onSuccess?.();
+          },
+          onError: (error: unknown) => {
+            const message = error instanceof Error ? error.message : "Failed to update entry.";
+            toast({
+              variant: "destructive",
+              title: "Error",
+              description: message,
+            });
+          },
+        }
+      );
+    } else {
+      createMutation.mutate(
+        {
+          data: {
+            ...values,
+            source: initialData ? "ai-assist" : "manual",
+          },
         },
-        onError: (error: unknown) => {
-          const message = error instanceof Error ? error.message : "Failed to save entry.";
-          toast({
-            variant: "destructive",
-            title: "Error",
-            description: message,
-          });
-        },
-      }
-    );
+        {
+          onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: getListBillingEntriesQueryKey() });
+            toast({
+              title: "Entry saved",
+              description: "Billing entry has been successfully logged.",
+            });
+            onOpenChange(false);
+            onSuccess?.();
+          },
+          onError: (error: unknown) => {
+            const message = error instanceof Error ? error.message : "Failed to save entry.";
+            toast({
+              variant: "destructive",
+              title: "Error",
+              description: message,
+            });
+          },
+        }
+      );
+    }
   };
+
+  const dialogTitle = isEditMode
+    ? "Edit Entry"
+    : initialData
+      ? "Review & Save AI Entry"
+      : "Log Manual Entry";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[550px]">
         <DialogHeader>
-          <DialogTitle>{initialData ? "Review & Save AI Entry" : "Log Manual Entry"}</DialogTitle>
+          <DialogTitle>{dialogTitle}</DialogTitle>
           <DialogDescription>
-            Verify the details below before saving to your billing log.
+            {isEditMode
+              ? "Update the details below and save your changes."
+              : "Verify the details below before saving to your billing log."}
           </DialogDescription>
         </DialogHeader>
 
@@ -205,9 +261,9 @@ export function AddEntryDialog({ open, onOpenChange, initialData, onSuccess }: A
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={createMutation.isPending}>
-                {createMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                Save Entry
+              <Button type="submit" disabled={isPending}>
+                {isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                {isEditMode ? "Update Entry" : "Save Entry"}
               </Button>
             </DialogFooter>
           </form>
