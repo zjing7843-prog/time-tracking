@@ -1,3 +1,9 @@
+let customFetchApiKey: string | null = null;
+
+export function setCustomFetchApiKey(key: string): void {
+  customFetchApiKey = key;
+}
+
 export type CustomFetchOptions = RequestInit & {
   responseType?: "json" | "text" | "blob" | "auto";
 };
@@ -285,12 +291,8 @@ export async function customFetch<T = unknown>(
 
   const headers = mergeHeaders(isRequest(input) ? input.headers : undefined, headersInit);
 
-  const apiKey =
-    typeof import.meta !== "undefined" &&
-    import.meta.env &&
-    import.meta.env.VITE_LEXLOG_API_KEY;
-  if (apiKey && !headers.has("x-api-key")) {
-    headers.set("x-api-key", String(apiKey));
+  if (customFetchApiKey && !headers.has("x-api-key")) {
+    headers.set("x-api-key", customFetchApiKey);
   }
 
   if (

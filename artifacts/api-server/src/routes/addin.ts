@@ -1,6 +1,14 @@
 import { Router, type IRouter } from "express";
+import { db, billingEntriesTable } from "@workspace/db";
+import {
+  CreateBillingEntryBody,
+  SummarizeBillingContentBody,
+} from "@workspace/api-zod";
+import { openai } from "@workspace/integrations-openai-ai-server";
 
 const router: IRouter = Router();
+
+const MAX_SUMMARIZE_LENGTH = 50000;
 
 function getBaseUrl(req: { headers: Record<string, string | string[] | undefined>; protocol: string }): string {
   if (process.env.REPLIT_DOMAINS) {
@@ -59,6 +67,91 @@ router.get("/addin/icon-32.png", (_req, res) => {
 router.get("/addin/icon-80.png", (_req, res) => {
   res.setHeader("Content-Type", "image/svg+xml");
   res.send(generateIcon(80));
+});
+
+router.post("/addin/proxy/summarize", async (req, res, next) => {
+  try {
+    const body = SummarizeBillingContentBody.parse(req.body);
+
+    if (body.text.length > MAX_SUMMARIZE_LENGTH) {
+      res.status(400).json({ error: `Text exceeds maximum length of ${MAX_SUMMARIZE_LENGTH} characters` });
+      return;
+    }
+
+    const systemPrompt = `You are an assistant for a lawyer who needs to create billing entries. Given the content of an email or document, you must:
+
+1. Extract or infer the matter number if present (look for patterns like case numbers, file references, matter references, project codes). If not found, return "N/A".
+2. Extract or infer the client name if present (look for company names, individual names in greetings/signatures, addressees). If not found, return "N/A".
+3. Generate a concise one-liner summary of the work done. The summary must:
+   - Start with a verb in gerund form (e.g., "Advising", "Reviewing", "Drafting", "Analyzing", "Responding")
+   - Be professional and suitable for a legal billing entry
+   - Be one sentence only, around 15-30 words
+4. Estimate the hours spent. Return as a decimal string (e.g., "0.50", "1.25", "2.00")
+
+Respond ONLY in valid JSON format with these exact keys:
+{
+  "matterNumber": "string",
+  "clientName": "string",
+  "summary": "string",
+  "estimatedHours": "string"
+}`;
+
+    const userContent = body.subject
+      ? `Email Subject: ${body.subject}\n\nEmail Body:\n${body.text}`
+      : `Document Content:\n${body.text}`;
+
+    const completion = await openai.chat.completions.create({
+      model: "gpt-5.2",
+      max_completion_tokens: 8192,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userContent },
+      ],
+    });
+
+    const content = completion.choices[0]?.message?.content ?? "{}";
+    let parsed: Record<string, string>;
+    try {
+      const jsonMatch = content.match(/\{[\s\S]*\}/);
+      parsed = JSON.parse(jsonMatch ? jsonMatch[0] : content);
+    } catch {
+      parsed = {
+        matterNumber: "N/A",
+        clientName: "N/A",
+        summary: "Unable to parse content",
+        estimatedHours: "0.50",
+      };
+    }
+
+    res.json({
+      matterNumber: parsed.matterNumber || "N/A",
+      clientName: parsed.clientName || "N/A",
+      summary: parsed.summary || "Unable to summarize",
+      estimatedHours: parsed.estimatedHours || "0.50",
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/addin/proxy/entries", async (req, res, next) => {
+  try {
+    const body = CreateBillingEntryBody.parse(req.body);
+    const [entry] = await db
+      .insert(billingEntriesTable)
+      .values({
+        date: body.date,
+        matterNumber: body.matterNumber,
+        clientName: body.clientName,
+        hours: body.hours,
+        summary: body.summary,
+        source: body.source ?? "manual",
+      })
+      .returning();
+    res.status(201).json(entry);
+  } catch (err) {
+    next(err);
+  }
 });
 
 function escapeXml(str: string): string {
@@ -134,7 +227,6 @@ function getAddinHtml(type: "outlook" | "word", baseUrl: string): string {
 
   <script>
     var API_BASE = '${safeBaseUrl}/api';
-    var API_KEY = '${(process.env.LEXLOG_API_KEY || "").replace(/'/g, "\\'")}';
     var SOURCE = '${type}';
     
     function setStatus(msg, type) {
@@ -196,11 +288,9 @@ function getAddinHtml(type: "outlook" | "word", baseUrl: string): string {
         });
         `}
 
-        var fetchHeaders = { "Content-Type": "application/json" };
-        if (API_KEY) fetchHeaders["x-api-key"] = API_KEY;
-        var resp = await fetch(API_BASE + "/billing/summarize", {
+        var resp = await fetch(API_BASE + "/addin/proxy/summarize", {
           method: "POST",
-          headers: fetchHeaders,
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ text: text, subject: subject }),
         });
         
@@ -239,11 +329,9 @@ function getAddinHtml(type: "outlook" | "word", baseUrl: string): string {
           throw new Error("All fields are required");
         }
 
-        var entryHeaders = { "Content-Type": "application/json" };
-        if (API_KEY) entryHeaders["x-api-key"] = API_KEY;
-        var resp = await fetch(API_BASE + "/billing/entries", {
+        var resp = await fetch(API_BASE + "/addin/proxy/entries", {
           method: "POST",
-          headers: entryHeaders,
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify(entry),
         });
 

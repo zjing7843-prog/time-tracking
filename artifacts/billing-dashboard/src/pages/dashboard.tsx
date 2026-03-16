@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Sparkles, Download, ArrowDownToLine } from "lucide-react";
+import { Plus, Sparkles, ArrowDownToLine } from "lucide-react";
 import { motion } from "framer-motion";
 
 import { Layout } from "@/components/layout";
@@ -9,11 +9,14 @@ import { AddEntryDialog } from "@/components/add-entry-dialog";
 import { SummarizeDialog } from "@/components/summarize-dialog";
 import { getExportBillingEntriesUrl } from "@workspace/api-client-react";
 import type { SummarizeResponse } from "@workspace/api-client-react";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Dashboard() {
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [showSummarizeDialog, setShowSummarizeDialog] = useState(false);
   const [aiDraftData, setAiDraftData] = useState<SummarizeResponse | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const { toast } = useToast();
 
   const handleAiSuccess = (data: SummarizeResponse) => {
     setAiDraftData(data);
@@ -23,6 +26,32 @@ export default function Dashboard() {
   const handleManualAdd = () => {
     setAiDraftData(null);
     setShowAddDialog(true);
+  };
+
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const url = getExportBillingEntriesUrl();
+      const headers: Record<string, string> = {};
+      const apiKey = import.meta.env.VITE_LEXLOG_API_KEY;
+      if (apiKey) headers["x-api-key"] = apiKey;
+      const resp = await fetch(url, { headers });
+      if (!resp.ok) throw new Error(`Export failed: ${resp.status}`);
+      const blob = await resp.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = `billing_entries_${new Date().toISOString().split("T")[0]}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(blobUrl);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Export failed";
+      toast({ variant: "destructive", title: "Export Error", description: message });
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
@@ -44,12 +73,11 @@ export default function Dashboard() {
             <Button 
               variant="outline" 
               className="bg-card shadow-sm hover:shadow-md transition-all duration-200"
-              asChild
+              onClick={handleExport}
+              disabled={exporting}
             >
-              <a href={getExportBillingEntriesUrl()} download>
-                <ArrowDownToLine className="w-4 h-4 mr-2 text-muted-foreground" />
-                Export to Excel
-              </a>
+              <ArrowDownToLine className="w-4 h-4 mr-2 text-muted-foreground" />
+              {exporting ? "Exporting..." : "Export to Excel"}
             </Button>
             
             <Button 
