@@ -1,0 +1,10 @@
+packages:
+  "date-fns": "For formatting dates in the billing table"
+  "framer-motion": "For smooth, professional page transitions and dialog animations"
+  "react-hook-form": "For robust form state management"
+  "@hookform/resolvers": "For integrating Zod validation with react-hook-form"
+images: []
+notes:
+  - "Using generated React Query hooks from @workspace/api-client-react"
+  - "Styling reflects a clean, minimal, highly professional aesthetic suitable for legal software"
+  - "Using direct endpoint URL for Excel export to leverage browser native download handling"

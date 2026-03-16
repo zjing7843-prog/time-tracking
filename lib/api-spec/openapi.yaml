@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: billing
+    description: Billing entry operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,115 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /billing/entries:
+    get:
+      operationId: listBillingEntries
+      tags: [billing]
+      summary: List all billing entries
+      description: Returns all billing entries sorted by date descending
+      responses:
+        "200":
+          description: List of billing entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BillingEntry"
+    post:
+      operationId: createBillingEntry
+      tags: [billing]
+      summary: Create a billing entry
+      description: Creates a new billing entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBillingEntryBody"
+      responses:
+        "201":
+          description: Created billing entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingEntry"
+  /billing/entries/{id}:
+    delete:
+      operationId: deleteBillingEntry
+      tags: [billing]
+      summary: Delete a billing entry
+      description: Deletes a billing entry by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteResult"
+    put:
+      operationId: updateBillingEntry
+      tags: [billing]
+      summary: Update a billing entry
+      description: Updates a billing entry by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBillingEntryBody"
+      responses:
+        "200":
+          description: Updated billing entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingEntry"
+  /billing/summarize:
+    post:
+      operationId: summarizeBillingContent
+      tags: [billing]
+      summary: Summarize email/document for billing
+      description: Uses AI to extract matter number, client name, generate one-liner summary, and estimate hours from email or document text
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SummarizeRequest"
+      responses:
+        "200":
+          description: Summarized billing data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SummarizeResponse"
+  /billing/export:
+    get:
+      operationId: exportBillingEntries
+      tags: [billing]
+      summary: Export billing entries as Excel
+      description: Downloads all billing entries as an xlsx file sorted by date
+      responses:
+        "200":
+          description: Excel file
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
 components:
   schemas:
     HealthStatus:
@@ -33,4 +144,87 @@ components:
           type: string
       required:
         - status
-
+    BillingEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        date:
+          type: string
+        matterNumber:
+          type: string
+        clientName:
+          type: string
+        hours:
+          type: string
+        summary:
+          type: string
+        source:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - date
+        - matterNumber
+        - clientName
+        - hours
+        - summary
+        - source
+        - createdAt
+    CreateBillingEntryBody:
+      type: object
+      properties:
+        date:
+          type: string
+        matterNumber:
+          type: string
+        clientName:
+          type: string
+        hours:
+          type: string
+        summary:
+          type: string
+        source:
+          type: string
+          default: manual
+      required:
+        - date
+        - matterNumber
+        - clientName
+        - hours
+        - summary
+    SummarizeRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: The email body or document text to summarize
+        subject:
+          type: string
+          description: Optional email subject line
+      required:
+        - text
+    SummarizeResponse:
+      type: object
+      properties:
+        matterNumber:
+          type: string
+        clientName:
+          type: string
+        summary:
+          type: string
+        estimatedHours:
+          type: string
+      required:
+        - matterNumber
+        - clientName
+        - summary
+        - estimatedHours
+    DeleteResult:
+      type: object
+      properties:
+        success:
+          type: boolean
+      required:
+        - success

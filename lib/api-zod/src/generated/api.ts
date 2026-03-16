@@ -14,3 +14,94 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * Returns all billing entries sorted by date descending
+ * @summary List all billing entries
+ */
+export const ListBillingEntriesResponseItem = zod.object({
+  id: zod.number(),
+  date: zod.string(),
+  matterNumber: zod.string(),
+  clientName: zod.string(),
+  hours: zod.string(),
+  summary: zod.string(),
+  source: zod.string(),
+  createdAt: zod.string(),
+});
+export const ListBillingEntriesResponse = zod.array(
+  ListBillingEntriesResponseItem,
+);
+
+/**
+ * Creates a new billing entry
+ * @summary Create a billing entry
+ */
+export const createBillingEntryBodySourceDefault = `manual`;
+
+export const CreateBillingEntryBody = zod.object({
+  date: zod.string(),
+  matterNumber: zod.string(),
+  clientName: zod.string(),
+  hours: zod.string(),
+  summary: zod.string(),
+  source: zod.string().default(createBillingEntryBodySourceDefault),
+});
+
+/**
+ * Deletes a billing entry by ID
+ * @summary Delete a billing entry
+ */
+export const DeleteBillingEntryParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const DeleteBillingEntryResponse = zod.object({
+  success: zod.boolean(),
+});
+
+/**
+ * Updates a billing entry by ID
+ * @summary Update a billing entry
+ */
+export const UpdateBillingEntryParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const updateBillingEntryBodySourceDefault = `manual`;
+
+export const UpdateBillingEntryBody = zod.object({
+  date: zod.string(),
+  matterNumber: zod.string(),
+  clientName: zod.string(),
+  hours: zod.string(),
+  summary: zod.string(),
+  source: zod.string().default(updateBillingEntryBodySourceDefault),
+});
+
+export const UpdateBillingEntryResponse = zod.object({
+  id: zod.number(),
+  date: zod.string(),
+  matterNumber: zod.string(),
+  clientName: zod.string(),
+  hours: zod.string(),
+  summary: zod.string(),
+  source: zod.string(),
+  createdAt: zod.string(),
+});
+
+/**
+ * Uses AI to extract matter number, client name, generate one-liner summary, and estimate hours from email or document text
+ * @summary Summarize email/document for billing
+ */
+export const SummarizeBillingContentBody = zod.object({
+  text: zod.string().describe("The email body or document text to summarize"),
+  subject: zod.string().optional().describe("Optional email subject line"),
+});
+
+export const SummarizeBillingContentResponse = zod.object({
+  matterNumber: zod.string(),
+  clientName: zod.string(),
+  summary: zod.string(),
+  estimatedHours: zod.string(),
+});

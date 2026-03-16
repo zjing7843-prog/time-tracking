@@ -8,3 +8,41 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface BillingEntry {
+  id: number;
+  date: string;
+  matterNumber: string;
+  clientName: string;
+  hours: string;
+  summary: string;
+  source: string;
+  createdAt: string;
+}
+
+export interface CreateBillingEntryBody {
+  date: string;
+  matterNumber: string;
+  clientName: string;
+  hours: string;
+  summary: string;
+  source?: string;
+}
+
+export interface SummarizeRequest {
+  /** The email body or document text to summarize */
+  text: string;
+  /** Optional email subject line */
+  subject?: string;
+}
+
+export interface SummarizeResponse {
+  matterNumber: string;
+  clientName: string;
+  summary: string;
+  estimatedHours: string;
+}
+
+export interface DeleteResult {
+  success: boolean;
+}

@@ -5,18 +5,28 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus } from "./api.schemas";
+import type {
+  BillingEntry,
+  CreateBillingEntryBody,
+  DeleteResult,
+  HealthStatus,
+  SummarizeRequest,
+  SummarizeResponse,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
-import type { ErrorType } from "../custom-fetch";
+import type { ErrorType, BodyType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -92,6 +102,505 @@ export function useHealthCheck<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getHealthCheckQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Returns all billing entries sorted by date descending
+ * @summary List all billing entries
+ */
+export const getListBillingEntriesUrl = () => {
+  return `/api/billing/entries`;
+};
+
+export const listBillingEntries = async (
+  options?: RequestInit,
+): Promise<BillingEntry[]> => {
+  return customFetch<BillingEntry[]>(getListBillingEntriesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListBillingEntriesQueryKey = () => {
+  return [`/api/billing/entries`] as const;
+};
+
+export const getListBillingEntriesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listBillingEntries>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listBillingEntries>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListBillingEntriesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listBillingEntries>>
+  > = ({ signal }) => listBillingEntries({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listBillingEntries>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListBillingEntriesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listBillingEntries>>
+>;
+export type ListBillingEntriesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all billing entries
+ */
+
+export function useListBillingEntries<
+  TData = Awaited<ReturnType<typeof listBillingEntries>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listBillingEntries>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListBillingEntriesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Creates a new billing entry
+ * @summary Create a billing entry
+ */
+export const getCreateBillingEntryUrl = () => {
+  return `/api/billing/entries`;
+};
+
+export const createBillingEntry = async (
+  createBillingEntryBody: CreateBillingEntryBody,
+  options?: RequestInit,
+): Promise<BillingEntry> => {
+  return customFetch<BillingEntry>(getCreateBillingEntryUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createBillingEntryBody),
+  });
+};
+
+export const getCreateBillingEntryMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createBillingEntry>>,
+    TError,
+    { data: BodyType<CreateBillingEntryBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createBillingEntry>>,
+  TError,
+  { data: BodyType<CreateBillingEntryBody> },
+  TContext
+> => {
+  const mutationKey = ["createBillingEntry"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createBillingEntry>>,
+    { data: BodyType<CreateBillingEntryBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createBillingEntry(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateBillingEntryMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createBillingEntry>>
+>;
+export type CreateBillingEntryMutationBody = BodyType<CreateBillingEntryBody>;
+export type CreateBillingEntryMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a billing entry
+ */
+export const useCreateBillingEntry = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createBillingEntry>>,
+    TError,
+    { data: BodyType<CreateBillingEntryBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createBillingEntry>>,
+  TError,
+  { data: BodyType<CreateBillingEntryBody> },
+  TContext
+> => {
+  return useMutation(getCreateBillingEntryMutationOptions(options));
+};
+
+/**
+ * Deletes a billing entry by ID
+ * @summary Delete a billing entry
+ */
+export const getDeleteBillingEntryUrl = (id: number) => {
+  return `/api/billing/entries/${id}`;
+};
+
+export const deleteBillingEntry = async (
+  id: number,
+  options?: RequestInit,
+): Promise<DeleteResult> => {
+  return customFetch<DeleteResult>(getDeleteBillingEntryUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteBillingEntryMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteBillingEntry>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteBillingEntry>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteBillingEntry"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteBillingEntry>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteBillingEntry(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteBillingEntryMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteBillingEntry>>
+>;
+
+export type DeleteBillingEntryMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a billing entry
+ */
+export const useDeleteBillingEntry = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteBillingEntry>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteBillingEntry>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteBillingEntryMutationOptions(options));
+};
+
+/**
+ * Updates a billing entry by ID
+ * @summary Update a billing entry
+ */
+export const getUpdateBillingEntryUrl = (id: number) => {
+  return `/api/billing/entries/${id}`;
+};
+
+export const updateBillingEntry = async (
+  id: number,
+  createBillingEntryBody: CreateBillingEntryBody,
+  options?: RequestInit,
+): Promise<BillingEntry> => {
+  return customFetch<BillingEntry>(getUpdateBillingEntryUrl(id), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createBillingEntryBody),
+  });
+};
+
+export const getUpdateBillingEntryMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateBillingEntry>>,
+    TError,
+    { id: number; data: BodyType<CreateBillingEntryBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateBillingEntry>>,
+  TError,
+  { id: number; data: BodyType<CreateBillingEntryBody> },
+  TContext
+> => {
+  const mutationKey = ["updateBillingEntry"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateBillingEntry>>,
+    { id: number; data: BodyType<CreateBillingEntryBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateBillingEntry(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateBillingEntryMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateBillingEntry>>
+>;
+export type UpdateBillingEntryMutationBody = BodyType<CreateBillingEntryBody>;
+export type UpdateBillingEntryMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a billing entry
+ */
+export const useUpdateBillingEntry = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateBillingEntry>>,
+    TError,
+    { id: number; data: BodyType<CreateBillingEntryBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateBillingEntry>>,
+  TError,
+  { id: number; data: BodyType<CreateBillingEntryBody> },
+  TContext
+> => {
+  return useMutation(getUpdateBillingEntryMutationOptions(options));
+};
+
+/**
+ * Uses AI to extract matter number, client name, generate one-liner summary, and estimate hours from email or document text
+ * @summary Summarize email/document for billing
+ */
+export const getSummarizeBillingContentUrl = () => {
+  return `/api/billing/summarize`;
+};
+
+export const summarizeBillingContent = async (
+  summarizeRequest: SummarizeRequest,
+  options?: RequestInit,
+): Promise<SummarizeResponse> => {
+  return customFetch<SummarizeResponse>(getSummarizeBillingContentUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(summarizeRequest),
+  });
+};
+
+export const getSummarizeBillingContentMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof summarizeBillingContent>>,
+    TError,
+    { data: BodyType<SummarizeRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof summarizeBillingContent>>,
+  TError,
+  { data: BodyType<SummarizeRequest> },
+  TContext
+> => {
+  const mutationKey = ["summarizeBillingContent"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof summarizeBillingContent>>,
+    { data: BodyType<SummarizeRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return summarizeBillingContent(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SummarizeBillingContentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof summarizeBillingContent>>
+>;
+export type SummarizeBillingContentMutationBody = BodyType<SummarizeRequest>;
+export type SummarizeBillingContentMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Summarize email/document for billing
+ */
+export const useSummarizeBillingContent = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof summarizeBillingContent>>,
+    TError,
+    { data: BodyType<SummarizeRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof summarizeBillingContent>>,
+  TError,
+  { data: BodyType<SummarizeRequest> },
+  TContext
+> => {
+  return useMutation(getSummarizeBillingContentMutationOptions(options));
+};
+
+/**
+ * Downloads all billing entries as an xlsx file sorted by date
+ * @summary Export billing entries as Excel
+ */
+export const getExportBillingEntriesUrl = () => {
+  return `/api/billing/export`;
+};
+
+export const exportBillingEntries = async (
+  options?: RequestInit,
+): Promise<Blob> => {
+  return customFetch<Blob>(getExportBillingEntriesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getExportBillingEntriesQueryKey = () => {
+  return [`/api/billing/export`] as const;
+};
+
+export const getExportBillingEntriesQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportBillingEntries>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof exportBillingEntries>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getExportBillingEntriesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof exportBillingEntries>>
+  > = ({ signal }) => exportBillingEntries({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportBillingEntries>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ExportBillingEntriesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof exportBillingEntries>>
+>;
+export type ExportBillingEntriesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Export billing entries as Excel
+ */
+
+export function useExportBillingEntries<
+  TData = Awaited<ReturnType<typeof exportBillingEntries>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof exportBillingEntries>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getExportBillingEntriesQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
