@@ -467,7 +467,7 @@ import { deflateSync } from "zlib";
     </Hosts>
     <Requirements>
       <Sets>
-        <Set Name="DocumentEvents" MinVersion="1.1" />
+        <Set Name="WordApi" MinVersion="1.1" />
       </Sets>
     </Requirements>
     <DefaultSettings>
