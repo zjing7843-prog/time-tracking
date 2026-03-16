@@ -145,6 +145,7 @@ function getAddinHtml(type: "outlook" | "word", baseUrl: string): string {
 
     Office.onReady(function(info) {
       document.getElementById("date").value = new Date().toISOString().split("T")[0];
+      extractAndSummarize();
     });
 
     async function extractAndSummarize() {
